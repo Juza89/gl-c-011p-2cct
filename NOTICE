@@ -1,0 +1,30 @@
+GL-C-011P 2xCCT custom firmware
+Copyright 2026 the GL-C-011P 2xCCT firmware authors
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product includes software from the Telink Zigbee SDK V3.7.2.0
+(https://github.com/telink-semi/telink_zigbee_sdk)
+Copyright (c) 2021, Telink Semiconductor (Shanghai) Co., Ltd. ("TELINK")
+Licensed under the Apache License, Version 2.0.
+
+Files taken from that SDK without changes:
+  firmware/src/comm_cfg.h
+  firmware/src/firmwareEncryptChk.c
+  firmware/src/firmwareEncryptChk.h
+
+Files taken from that SDK and modified:
+  firmware/boot_gl_c_011p.link   (from boot_8258.link)
+  firmware/src/app_cfg.h
+  firmware/src/stack_cfg.h
+  firmware/src/version_cfg.h
+  firmware/src/main.c
+
+Files written for this project, with parts based on the SDK's sampleLight example:
+  firmware/src/app.c, app.h, board_gl_c_011p.h, ep_cfg.c, ui.c, zcl_light.c
+
+docs/sdk-ota-size.patch and docs/sdk-div-mod.patch are changes to SDK files.
+
+The compiled file release/gl_c_011p_v11.ota also contains code from the SDK's
+precompiled libraries (libzb_router, libdrivers_8258) and from libsoft-fp, which
+the SDK ships and which is built from GCC's floating-point runtime sources.

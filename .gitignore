@@ -1,0 +1,16 @@
+# Flash backups hold your Zigbee network key, MAC address and Gledopto's firmware. Never commit them.
+backup/
+*.bin
+*.partial
+
+# Downloaded or built locally
+toolchain/
+firmware/build/
+tools/.venv/
+tools/TlsrComProg825x/
+tools/TLSRPGM/
+__pycache__/
+
+# Update files, including Gledopto's. The published one is in release/.
+*.ota
+!release/gl_c_011p_v11.ota

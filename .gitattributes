@@ -1,0 +1,5 @@
+* text=auto eol=lf
+# The SDK files have Windows line endings, so the patches must keep theirs.
+*.patch -text
+*.ota binary
+*.png binary

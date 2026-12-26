@@ -1,0 +1,17 @@
+--- a/platform/tc32/div_mod.S
++++ b/platform/tc32/div_mod.S
+@@ -114,3 +114,14 @@
+ 	.word(0x800660)
+ 	.word(0x800668)
+ 	.size	div, .-div
++
++	.align	4
++	.global	mul32x32_64
++	.thumb_func
++	.type	mul32x32_64, %function
++mul32x32_64:
++    tmul	r0, r1
++    tloadr	r1, [pc, #4]
++    tloadr	r1, [r1, #0]
++    tjex	lr
++    .word(0x008006fc)

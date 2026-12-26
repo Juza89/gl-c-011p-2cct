@@ -1,0 +1,40 @@
+--- a/zigbee/ota/ota.c
++++ b/zigbee/ota/ota.c
+@@ -31,6 +31,7 @@
+  * LOCAL CONSTANTS
+  */
+ /* 4 + 8 + 8N + 69 + 9 + 8 + (20 + 8)N = 4096; N = 110*/
++#define OTA_FILE_HDR_ALLOWANCE          0x100   /* GL-C-011P: OTA file header + element header */
+ #define FLASH_WRITE_COUNT_GET(size)     ((size / (110 * OTA_IMAGE_MAX_DATA_SIZE)) + 1)
+ #define TL_IMAGE_START_FLAG             0x4b
+ #define TL_START_UP_FLAG_WHOLE          0x544c4e4b
+@@ -1013,6 +1014,7 @@
+ 
+             //make sure the length of element is not bigger than the image
+             if ((otaClientInfo.otaElementLen > (g_otaCtx.downloadImageSize - zcl_attr_fileOffset)) ||
++                (otaClientInfo.otaElementLen > FLASH_OTA_IMAGE_MAX_SIZE) ||     /* GL-C-011P: never write past the slot */
+                 (otaClientInfo.otaElementLen == 0)) {
+                 return ZCL_STA_INVALID_IMAGE;
+             }
+@@ -1407,7 +1409,10 @@
+             return ZCL_STA_SUCCESS;
+         }
+ 
+-        if (pQueryNextImageRsp->imageSize > FLASH_OTA_IMAGE_MAX_SIZE) {
++        /* GL-C-011P: imageSize is the whole OTA file, header included. Allow room for the header
++         * so a full-size app (the stock image is 0x33FD4) fits; the image element itself is still
++         * limited to FLASH_OTA_IMAGE_MAX_SIZE below, and the erase is capped to the slot. */
++        if (pQueryNextImageRsp->imageSize > FLASH_OTA_IMAGE_MAX_SIZE + OTA_FILE_HDR_ALLOWANCE) {
+             return ZCL_STA_INSUFFICIENT_SPACE;
+         }
+ 
+@@ -1474,6 +1479,9 @@
+         }
+ 
+         u16 sectorNumUsed = g_otaCtx.downloadImageSize / FLASH_SECTOR_SIZE + 1;
++        if (sectorNumUsed > FLASH_OTA_IMAGE_MAX_SIZE / FLASH_SECTOR_SIZE) {
++            sectorNumUsed = FLASH_OTA_IMAGE_MAX_SIZE / FLASH_SECTOR_SIZE;   /* never erase past the slot */
++        }
+         u32 baseAddr = (mcuBootAddr) ? 0 : FLASH_ADDR_OF_OTA_IMAGE;
+ 
+         for (u16 i = 0; i < sectorNumUsed; i++) {
