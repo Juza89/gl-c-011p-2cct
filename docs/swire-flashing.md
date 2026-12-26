@@ -37,8 +37,12 @@ TLSRPGM is only needed for Route A. If the adapter shows as an unknown device in
 
 ### 3.1 Pads and power
 
+![Close-up of the TLSR8258 with pins 1, 3, 5, 6 and 25 numbered, and the RX, TX, SWS, 3.3 and GND pads below it](images/chip-pins-and-pads.jpg)
+
+*The numbers are chip pins, counted anticlockwise from the dot at pin 1. The names are printed next to the pads. In this photo, pin 25 is at the top of the left side.*
+
 1. Find the SWS pad and confirm continuity to QFN pin 5 (PA7).
-2. RESETB is QFN pin 25 (top edge, last pin before the corner, between VANT pin 26 and PC4 pin 24; see the pinout). No pad has been found, so solder a fine enamelled wire (0.1–0.2 mm) to the pin or to the first via or part on its trace. Pin 25 has an internal pull-up and is active low.
+2. RESETB is QFN pin 25 (in the pinout: top edge, last pin before the corner, between VANT pin 26 and PC4 pin 24). No pad has been found, so solder a fine enamelled wire (0.1–0.2 mm) to the pin or to the first via or part on its trace. Pin 25 has an internal pull-up and is active low.
 3. Find GND and 3.3 on the 5-pad row.
 4. **Power: one 3.3 V source only.** Either keep the 12–54 V LED supply connected and leave the programmer's 3.3 V unconnected, or disconnect the LED supply and feed the 3.3 pad from the programmer. Never both. Disconnect the LED strips for the first sessions.
 5. On the adapter, set the logic jumper to 3.3 V and measure TXD idle level: it must be about 3.3 V, not 5 V.

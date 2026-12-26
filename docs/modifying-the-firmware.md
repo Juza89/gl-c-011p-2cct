@@ -62,7 +62,7 @@ There are two slots so that an update can download into the unused one while the
 
 | Item | Why |
 |---|---|
-| GL-C-011P controller | Check that the radio module carries a TLSR8258. Other hardware revisions may exist, and only one unit has been tested. |
+| GL-C-011P controller | Check that the [radio module](images/radio-module.jpg) carries a TLSR8258. Other hardware revisions may exist, and only one unit has been tested. |
 | USB-serial adapter with **3.3 V logic** | Talks to the chip. A CH340 adapter was used here. 5 V logic can damage the chip. |
 | 1 kΩ and about 470 Ω resistors | Used in the two TXD connections, see section 5 |
 | Thin enamelled wire (0.1–0.2 mm), fine soldering iron, multimeter | Some connections go directly to chip pins |
@@ -205,7 +205,11 @@ sha256sum z2m/v11.ota release/gl_c_011p_v11.ota
 
 ![Wiring diagram](swire-wiring-schematic.png)
 
-Use **Route B** in the diagram. The chip's pins are shown in [the pinout](tlsr8258-et32-pinout.png).
+Use **Route B** in the diagram. The chip's pins are shown in [the pinout](tlsr8258-et32-pinout.png), and this is where they are on the board:
+
+![Close-up of the TLSR8258 with pins 1, 3, 5, 6 and 25 numbered, and the RX, TX, SWS, 3.3 and GND pads below it](images/chip-pins-and-pads.jpg)
+
+*The numbers are chip pins, counted anticlockwise from the dot at pin 1. The names are printed next to the pads.*
 
 | Adapter | Controller | Why |
 |---|---|---|

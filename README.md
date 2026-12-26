@@ -28,6 +28,10 @@ Custom firmware for the **Gledopto GL-C-011P**, a DIN-rail 5-channel Zigbee LED 
 - The chip stays on the board and still has power. The firmware only keeps its select line inactive and never communicates with it.
 - **Zigbee and the two buttons still work.** Zigbee also uses 2.4 GHz, but it runs on the main chip.
 
+![The radio module, with the Zigbee antenna, the TLSR8258 Zigbee chip, the unused RF remote chip and the programming pads labelled](docs/images/radio-module.jpg)
+
+*The radio module inside the controller. The RF remote chip has no markings and uses the wire antenna at the top right.*
+
 ## Read this before you install
 
 1. **The first installation has no safety net.** The original firmware has no automatic rollback. If this firmware doesn't start on your controller, it can only be recovered by opening it and [soldering wires to the chip](docs/swire-flashing.md).
@@ -42,7 +46,9 @@ If you can't accept losing the controller, don't install it. If you can solder, 
 
 ## What has been tested
 
-All on one GL-C-011P, with Zigbee2MQTT.
+All on one GL-C-011P, with Zigbee2MQTT. This is the board in it, marked `GLED-AIR-FIVE-Controller-V1.0`, `20230303`. You don't need to open yours to install over the air, but if you do and it looks different, treat it as untested.
+
+![The opened GL-C-011P: green main board with five MOSFETs on the right and the radio module on the left](docs/images/gl-c-011p-board.jpg)
 
 | Test | Result |
 |---|---|
