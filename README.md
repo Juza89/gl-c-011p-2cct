@@ -2,6 +2,8 @@
 
 Custom firmware for the **Gledopto GL-C-011P**, a DIN-rail 5-channel Zigbee LED controller. It adds a mode in which one controller runs **two separate tunable-white (CCT) LED strips**, each with its own on/off, brightness and colour temperature in Zigbee2MQTT and Home Assistant.
 
+> **Made by AI.** Claude, Anthropic's AI, wrote this project's code, scripts and guides, building on [Telink's Zigbee SDK](NOTICE). The controller's owner soldered the wires, took the measurements and tried the result on the real controller. No independent developer has reviewed the code.
+
 > **Unofficial and experimental.** This project isn't made, approved or supported by Gledopto or Telink. It has been tested on **one controller**. A failed installation can leave yours unusable until someone solders wires to it. Read [the risks](#read-this-before-you-install) first. You use it at your own risk.
 
 > **RF remotes stop working.** The GL-C-011P has a separate 2.4 GHz radio chip for Gledopto's RF remotes, next to the Zigbee chip. This firmware doesn't use it, in any mode. If you control your lights with an RF remote, don't install this. Zigbee isn't affected.
