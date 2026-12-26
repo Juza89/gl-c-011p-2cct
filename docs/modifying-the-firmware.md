@@ -490,7 +490,9 @@ Install the file like any other update. If the controller doesn't come back by i
 
 ### Over the air, without a backup
 
-If you never made a backup, you can install Gledopto's public firmware for the GL-C-002P instead. It uses the same output and button pins, but another LED order, so expect wrong status LED colours. It isn't the firmware your controller came with.
+If you never made a backup, you can install a GL-C-002P firmware shared by the Zigbee2MQTT community instead. It uses the same output and button pins, but another LED order, so expect wrong status LED colours. It isn't the firmware your controller came with.
+
+The file comes from the [Zigbee2MQTT firmware collection](https://github.com/Koenkk/zigbee-OTA), where volunteers upload update files. This one was [added by a user](https://github.com/Koenkk/zigbee-OTA/commit/dd2e599) in 2024. This project hasn't found it published by Gledopto itself, so nothing here confirms that it's official.
 
 **This has worked once, on one controller.** The step has no automatic rollback, so have the wires ready if you can.
 
@@ -562,11 +564,11 @@ All controller tests were made on one GL-C-011P with original firmware version `
 | Custom to original over the air (v11) | Works, done twice. Needed a factory reset and pairing the first time only. |
 | Original to custom over the air (v11) | Works, done twice, stayed on the network |
 | Status LED colours in all six modes, after installing v11 over the original firmware | Correct |
-| Refusing to run when the pins differ | Works with a test firmware made from the public GL-C-002P V2035 file with its two button pins swapped. v11 returned to it by itself and stayed on the network. |
+| Refusing to run when the pins differ | Works with a test firmware made from the community-shared GL-C-002P V2035 file with its two button pins swapped. v11 returned to it by itself and stayed on the network. |
 | Custom (v11) to that GL-C-002P test firmware over the air | Works, needed a factory reset and pairing |
-| Public GL-C-002P V2055, unmodified, over the test firmware | Works, stayed on the network |
+| Community-shared GL-C-002P V2055, unmodified, over the test firmware | Works, stayed on the network |
 | GL-C-002P V2055 to custom (v11) over the air | Works, done twice. The status LED colours stay wrong. |
-| Custom (v11) to the public GL-C-002P V2055, relabelled with `relabel_002p_ota.py` | Works, done once. Stayed on the network, no reset needed. |
+| Custom (v11) to the community-shared GL-C-002P V2055, relabelled with `relabel_002p_ota.py` | Works, done once. Stayed on the network, no reset needed. |
 | **Controllers that really have different hardware, such as the Candeo C-ZB-LC20v2** | **Not tested** |
 | Other units, hardware revisions or original versions | Not tested |
 | SDK version 4 | Not tested |

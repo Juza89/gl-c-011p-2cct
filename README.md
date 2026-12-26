@@ -35,7 +35,7 @@ Custom firmware for the **Gledopto GL-C-011P**, a DIN-rail 5-channel Zigbee LED 
 ## Read this before you install
 
 1. **The first installation has no safety net.** The original firmware has no automatic rollback. If this firmware doesn't start on your controller, it can only be recovered by opening it and [soldering wires to the chip](docs/swire-flashing.md).
-2. **Without wires, you can't get your exact original firmware back.** That takes a backup of your own controller, and making one takes wires. Without a backup, you can [go to Gledopto's public firmware for the similar GL-C-002P](#going-back-without-a-backup) instead. That has worked over the air on the one test controller.
+2. **Without wires, you can't get your exact original firmware back.** That takes a backup of your own controller, and making one takes wires. Without a backup, you can [install a community-shared firmware for the similar GL-C-002P](#going-back-without-a-backup) instead. That has worked over the air on the one test controller.
 3. **Only one original version is tested: `0x29013001`** (687943681 in decimal). Other versions and hardware revisions may behave differently.
 4. **The hardware check has only been tested with a simulated mismatch.** On its first start after replacing an original firmware, this one compares that firmware's pin set-up with its own and goes back if they differ. In the test it refused a Gledopto firmware modified to have its two button pins swapped, and returned to it by itself. It hasn't been tried on a controller that really is different.
 5. **Install it on a GL-C-011P only.** Other controllers accept the same file, because they use the same update identity. One known example is the Candeo C-ZB-LC20v2.
@@ -58,7 +58,7 @@ All on one GL-C-011P, with Zigbee2MQTT. This is the board in it, marked `GLED-AI
 | Installing and restoring over wires | Works |
 | Status LED colours in all six modes, after installing v11 over the original firmware | Correct |
 | Refusing to run when the pins differ | Works with a test firmware that had its button pins swapped. It returned to that firmware by itself and stayed on the network. |
-| v11 to Gledopto's public GL-C-002P firmware V2055, without a backup | Works, done once with the file made by `tools/relabel_002p_ota.py`. Stayed on the network, no reset needed. |
+| v11 to the community-shared GL-C-002P firmware V2055, without a backup | Works, done once with the file made by `tools/relabel_002p_ota.py`. Stayed on the network, no reset needed. |
 | GL-C-002P firmware V2055 to v11 | Works, done twice. The status LED colours stay wrong. |
 | A Candeo controller | **Not tested** |
 | Any other controller, hardware revision or original version | **Not tested** |
@@ -114,7 +114,9 @@ Disconnect the power before you change any LED wiring.
 
 ### Going back without a backup
 
-This installs Gledopto's firmware for the GL-C-002P, which uses the same output and button pins. **It has worked once, on one controller, and the step has no automatic rollback.** If it fails, the controller needs wires.
+This installs a firmware for the GL-C-002P, which uses the same output and button pins. **It has worked once, on one controller, and the step has no automatic rollback.** If it fails, the controller needs wires.
+
+The file comes from the [Zigbee2MQTT firmware collection](https://github.com/Koenkk/zigbee-OTA), where volunteers upload update files. This one was [added by a user](https://github.com/Koenkk/zigbee-OTA/commit/dd2e599) in 2024. This project hasn't found it published by Gledopto itself, so nothing here confirms that it's official.
 
 1. Download `GL-C-002P_V20551203_20240125.ota` from the [Zigbee2MQTT firmware collection](https://github.com/Koenkk/zigbee-OTA/tree/master/not-in-manifest-images/Gledopto).
 2. Prepare it. You need Python 3 and this repository. The script checks that it is the right file, then raises its version number so that Zigbee2MQTT doesn't treat it as a downgrade. The firmware inside isn't changed.

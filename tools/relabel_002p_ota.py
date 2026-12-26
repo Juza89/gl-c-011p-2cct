@@ -1,4 +1,7 @@
-"""Prepare Gledopto's public GL-C-002P update file so that v11 accepts it over the air.
+"""Prepare a community-shared GL-C-002P update file so that v11 accepts it over the air.
+
+The file comes from the Zigbee2MQTT firmware collection, https://github.com/Koenkk/zigbee-OTA, where
+volunteers upload update files. It isn't known to be published by Gledopto itself.
 
 Tested once, on one GL-C-011P. See the guide "Modifying the firmware", section 13.
 
