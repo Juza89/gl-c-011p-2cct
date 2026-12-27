@@ -1,6 +1,6 @@
 # Modifying the GL-C-011P firmware yourself: step by step
 
-Written for firmware v11, 25 December 2026.
+Written for firmware v14, 27 December 2026.
 
 This guide takes you from an empty folder to your own modified firmware running on a Gledopto GL-C-011P (5-channel Zigbee LED controller). It assumes you can solder a few fine wires and read some C. It doesn't assume you know Telink chips or Zigbee firmware.
 
@@ -33,12 +33,15 @@ This guide takes you from an empty folder to your own modified firmware running 
 
 **The firmware.** The source is based on `sampleLight`, an example in Telink's Zigbee SDK. The SDK supplies the Zigbee stack, partly as closed libraries. Our source adds the board's pins, the light behaviour, the buttons and an update safety net.
 
-**The extra mode.** The original firmware shows one light at a time. This one keeps the five original modes and adds a sixth, **2×CCT**, which shows two independent tunable-white lights:
+**The modes.** The original firmware shows one light at a time. This one has six modes, and three of them show several independent lights, each on its own Zigbee endpoint:
 
-| Light | Zigbee endpoint | Outputs |
-|---|---|---|
-| Lower | 11 | R = warm, G = cool |
-| Upper | 12 | C = cool, W = warm |
+| Mode | Endpoints and outputs |
+|---|---|
+| RGB+CCT (white LED) | 11 = colour on R, G, B; 12 = tunable white on C, W |
+| 5 dimmers (red LED) | 11, 12, 13, 14, 15 = R, G, B, C, W |
+| 2×CCT (pink LED) | 11 = lower strip, R warm and G cool; 12 = upper strip, C cool and W warm |
+
+RGBW, RGB and CCT show one light on endpoint 11, like the original firmware.
 
 **The RF remote is not supported.** The board has a second chip, a 2.4 GHz receiver for Gledopto's RF remotes. The original firmware reads it, but this one has no code for it, so RF remotes don't work in any mode. The firmware only holds the chip's select line (pin 1, PD4) high through a pull-up so that it stays idle. Its other lines, pins 2, 15, 16, 21 and 32, are left unused. Zigbee runs on the main chip and isn't affected.
 
@@ -149,7 +152,7 @@ chmod +x toolchain/sdk/tools/tl_check_fw2.out
 ```
 
 - **The first patch** changes the SDK's update code (`zigbee/ota/ota.c`). The SDK counts the update file's header against the slot size, which wrongly rejects the original Gledopto firmware by 18 bytes. Without the patch the firmware still builds, but it **can't return to the original firmware over the air**. The patch also stops an update from writing outside its slot.
-- **The second patch** adds a small unused function (16 bytes) that was in the SDK copy v11 was built with. It changes nothing in how the firmware works. It is only there so that your build matches the published file exactly.
+- **The second patch** adds a small unused function (16 bytes) that was in the SDK copy the published versions were built with. It changes nothing in how the firmware works. It is only there so that your build matches the published file exactly.
 - **`chmod`** makes the checksum tool runnable. The Makefile uses it to add the checksum that updates need.
 
 ### 3.4 Flashing tools
@@ -170,12 +173,12 @@ In Ubuntu:
 ```bash
 cd /mnt/c/gl-c-011p/firmware
 make clean
-make -j8 APP_BUILD=0x0B
+make -j8 APP_BUILD=0x0E
 ```
 
-The result is `build/gl_c_011p_2cct.bin`. With both patches and `APP_BUILD=0x0B` it is 204,564 bytes and identical to the firmware inside `release/gl_c_011p_v11.ota`. Once you change something, it must stay **under 212,992 bytes**.
+The result is `build/gl_c_011p_2cct.bin`. With both patches and `APP_BUILD=0x0E` it is 208,212 bytes and identical to the firmware inside `release/gl_c_011p_v14.ota`. Once you change something, it must stay **under 212,992 bytes**.
 
-`APP_BUILD` is the version number. `0x0B` is 11. If you leave it out, the source falls back to build 1, which Zigbee2MQTT treats as older than v11.
+`APP_BUILD` is the version number. `0x0E` is 14. If you leave it out, the source falls back to build 1, which Zigbee2MQTT treats as older than v14.
 
 **Always run `make clean` after changing a `.h` or `.inc` file or `APP_BUILD`.** The Makefile only notices changed `.c` files, so without it you can get a mix of old and new code.
 
@@ -184,19 +187,19 @@ Now package it for Zigbee2MQTT. This also checks the image:
 ```bash
 cd ..
 mkdir -p z2m
-python3 tools/make_ota.py firmware/build/gl_c_011p_2cct.bin z2m/v11.ota
+python3 tools/make_ota.py firmware/build/gl_c_011p_2cct.bin z2m/v14.ota
 ```
 
-Expected output for v11:
+Expected output for v14:
 
 ```
-manuf 0x124f, imageType 0x1419, fileVersion 0x400b3001
+manuf 0x124f, imageType 0x1419, fileVersion 0x400e3001
 ```
 
 To confirm that your build equals the published one:
 
 ```bash
-sha256sum z2m/v11.ota release/gl_c_011p_v11.ota
+sha256sum z2m/v14.ota release/gl_c_011p_v14.ota
 ```
 
 ## 5. Wire up the programmer
@@ -303,7 +306,7 @@ If the hashes match:
 
 ## 8. Set up Zigbee2MQTT
 
-**1. Install the converter.** A converter tells Zigbee2MQTT what a device can do. The five original modes use built-in support, but 2×CCT is new and needs this file.
+**1. Install the converter.** A converter tells Zigbee2MQTT what a device can do. The RGBW, RGB and CCT modes use built-in support. The three modes with several lights need this file.
 
 - Copy `gl_c_011p_2cct.mjs` into the `external_converters` folder next to Zigbee2MQTT's `configuration.yaml`.
 - From version 2.11.0, new Zigbee2MQTT installations don't load external converters by default. If yours doesn't, turn on `advanced.enable_external_js` ([documentation](https://www.zigbee2mqtt.io/advanced/more/external_converters.html)).
@@ -313,15 +316,15 @@ If the hashes match:
 
 **3. Turn on "Permit join".** The controller searches for a network by itself.
 
-**4. Choose the mode.** Press OPT until the LED is **pink**, then wait 3 seconds. The controller leaves the network, restarts and joins again as `GL-C-011P-2CCT`. Permit join must still be on. This happens at every mode change, because Zigbee2MQTT only checks what a device is when it joins.
+**4. Choose the mode.** Press OPT until the LED has the colour of the mode you want, then wait 3 seconds. The controller leaves the network, restarts and joins again. Permit join must still be on. For example, the pink mode joins as `GL-C-011P-2CCT` with the lights `lower` and `upper`.
 
-You should now have two lights, `lower` and `upper`. If only one appears, press **Re-interview** on the device.
+Zigbee2MQTT remembers a device's old model name. This firmware sends the new name after joining, so the right lights should appear within about half a minute. **Then press Reconfigure once**, so that the new lights report their state. If the old lights stay, remove the device in Zigbee2MQTT with **clear cache** ticked, and let it join again.
 
 ### Buttons
 
 | Action | Result |
 |---|---|
-| OPT, short press | Next mode: white RGB+CCT, yellow RGBW, blue RGB, green CCT, red dimmer, pink 2×CCT |
+| OPT, short press | Next mode: white RGB+CCT, yellow RGBW, blue RGB, green CCT, red 5 dimmers, pink 2×CCT |
 | OPT, hold 5 s | Switch between "on" and "off" after a power cut |
 | Reset, 1 press | Next PWM frequency |
 | Reset, 2 or 3 presses | Find-and-bind, or Touchlink |
@@ -352,9 +355,9 @@ Build it with a higher version number and package it:
 ```bash
 cd /mnt/c/gl-c-011p/firmware
 make clean
-make -j8 APP_BUILD=0x0C
+make -j8 APP_BUILD=0x0F
 cd ..
-python3 tools/make_ota.py firmware/build/gl_c_011p_2cct.bin z2m/v12.ota
+python3 tools/make_ota.py firmware/build/gl_c_011p_2cct.bin z2m/v15.ota
 ```
 
 Install it over the wires (section 7, "Later installations") or over the air (next section). Then press **Re-interview** and check that the label changed.
@@ -379,13 +382,15 @@ What this means for you:
 - **It doesn't catch everything.** A firmware that crashes before `ota_guard_boot()` runs needs the wires. A firmware that joins the network but has broken controls counts as healthy.
 - **It doesn't protect the first change from original to custom firmware** in the same way, because the original firmware has no such safety net.
 
+**A new mode has its own trial.** If the controller restarts three times after a mode change, each time before it has run for 60 seconds, the next start goes back to the previous mode. This part hasn't been tested on hardware.
+
 Test changes to start-up, clock, memory, pins or updates over the wires first.
 
 To see the safety net work, build a firmware that freezes on purpose after 10 seconds, and install it over the air on top of a working one. Do it with the wires within reach:
 
 ```bash
 make clean
-make -j8 APP_BUILD=0x0D OTA_TEST_BROKEN=1
+make -j8 APP_BUILD=0x10 OTA_TEST_BROKEN=1
 ```
 
 Within a few minutes the controller should report the previous version again. Run `make clean` afterwards.
@@ -396,7 +401,7 @@ All paths are in `firmware\src\`.
 
 | You want to change | File | Look for |
 |---|---|---|
-| Which outputs each strip uses | `light.c` | `case MODE_2CCT` in `light_render()` |
+| Which outputs each strip uses | `light.c` | The `case` of each mode in `light_render()` |
 | Fade curve, brightness curve, colour maths | `light.c` | `ease_q12`, `light_gammaUpdate`, `ctMix` |
 | PWM frequencies | `light.c` | `g_pwmFreqTab` |
 | Button timing | `ui.c` | `MULTI_CLICK_US`, `LONG_PRESS_US`, `MODE_APPLY_MS` |
@@ -433,9 +438,9 @@ Restart Zigbee2MQTT and press **Re-interview** afterwards.
 
 ### Adding a mode or a light
 
-**A new mode** needs an entry everywhere the modes are listed: `dev_mode_t` in `app.h`, `g_modeLed` in `ui.c`, and `g_modeModelId`, `mode_colorCaps()` and `mode_deviceId()` in `ep_cfg.c`. It also needs a case in `light_render()`. Add it just before `MODE_NUM`, so that saved settings keep their meaning.
+**A new mode** needs an entry everywhere the modes are listed: `dev_mode_t` in `app.h`, `g_modeLed` in `ui.c`, and `g_modeModelId`, `mode_numEps()`, `mode_colorCaps()` and `mode_deviceId()` in `ep_cfg.c`. It also needs a case in `light_render()`. Add it just before `MODE_NUM`, so that saved settings keep their meaning.
 
-**A third light** is a bigger job. Besides `MAX_EPS`, the endpoint tables, the cluster lists, the saved data and the settings record are all written for two. The limit `ZCL_CLUSTER_NUM_MAX` (16) is also nearly reached. Little memory is left, so check the build output early.
+**A mode can have up to five lights.** `mode_numEps()` sets how many. Lights with colour need more memory for their fades than dimmers do. The shared pool `ANIM_POOL_NUM` in `app.h` holds 8 fades: a dimmer uses 1, a tunable-white light 2 and a colour light 6. **A sixth light** is a bigger job, because the endpoint tables, saved data and settings record are written for five, and `ZCL_CLUSTER_NUM_MAX` (28) is nearly reached. Almost no memory is left, so check the build output early.
 
 ## 12. Rules that prevent a dead controller
 
@@ -445,8 +450,8 @@ Each of these comes from a real failure in this project or from a hard limit of 
 |---|---|
 | Keep **`-O2`** in the Makefile. Never use `-Os`. | With size optimisation this compiler produces broken `switch` statements. The firmware builds without warnings and then freezes. |
 | Keep the stack end at **`0x848000`** in the linker script. | Only 32 KB of RAM is usable on this chip. The SDK default points beyond that, where writes land on the program's own code. |
-| Don't raise buffer or table sizes in `stack_cfg.h` casually. | In v11 only 768 bytes remain before the build stops with `STACK OVERFLOW`. |
-| Keep the image under **212,992 bytes**. | That is one slot. v11 leaves about 8,400 bytes. The build doesn't stop if you exceed it, so check the size yourself. |
+| Don't raise buffer or table sizes in `stack_cfg.h` casually. | v14 has almost nothing left before the build stops with `STACK OVERFLOW`. The `stack_free` value in Zigbee2MQTT shows how much of the stack has never been used since the last start. On the test controller it read 1,260 bytes in RGB+CCT mode with v14, and 1,280 bytes in 2×CCT mode with v12. |
+| Keep the image under **212,992 bytes**. | That is one slot. v14 leaves about 4,800 bytes. The build doesn't stop if you exceed it, so check the size yourself. |
 | Keep `efuse_fix.c` and the two `--wrap` options in the Makefile. | They skip two start-up steps in this SDK that were found to stop this chip. |
 | Don't change `MANUFACTURER_CODE_TELINK` (`0x124F`) or `IMAGE_TYPE` (`0x1419`). | The controller only accepts updates with the identity it already has. A changed identity cuts you off from your own update files and from the original firmware. |
 | Keep `APP_RELEASE` at `0x40` or higher. | It must be above every original version, or Zigbee2MQTT sees your firmware as a downgrade. |
@@ -505,7 +510,7 @@ The file comes from the [Zigbee2MQTT firmware collection](https://github.com/Koe
 
 3. Install it like any other update. The controller should then report `0x25013001`.
 
-You can install v11 or later on top of it again. It copies the GL-C-002P's LED order from the replaced firmware, so the status LED colours stay wrong. Nothing else was affected in the test. Installing your own original firmware and then v11 corrects them.
+You can install the custom firmware on top of it again, starting with v11. It copies the GL-C-002P's LED order from the replaced firmware, so the status LED colours stay wrong. Nothing else was affected in the test. Installing your own original firmware and then v11 corrects them.
 
 ## 14. Troubleshooting
 
@@ -536,8 +541,9 @@ You can install v11 or later on top of it again. It copies the GL-C-002P's LED o
 | LED stays dark | Adapter still on pins 3 and 6, or not a full power cycle |
 | LED lights up but buttons and Zigbee are dead | The firmware froze. Check `-O2` first, then undo your last change. |
 | The controller doesn't come back after a mode change | Permit join was off |
-| Shown as "generated" or unsupported in 2×CCT | The converter wasn't loaded. Look for "external converter" in the Zigbee2MQTT log. |
-| `upper` is missing or some settings don't work | Press **Re-interview**, then **Reconfigure** |
+| Shown as "generated" or unsupported in the white, red or pink mode | The converter wasn't loaded. Look for "external converter" in the Zigbee2MQTT log. |
+| Still shown as the old model after a mode change | Remove it in Zigbee2MQTT with **clear cache** ticked and let it join again |
+| A light is missing, or states don't update | Press **Re-interview**, then **Reconfigure**. An update from v11 to v14 always needs **Reconfigure**. |
 | Zigbee2MQTT doesn't offer the update | `APP_BUILD` isn't higher than the installed version |
 | The update runs, but the old version comes back | The safety net rolled it back |
 | The update stops before it starts | The identity or size doesn't match what the running firmware accepts |
@@ -557,7 +563,12 @@ All controller tests were made on one GL-C-011P with original firmware version `
 
 | Tested | Result |
 |---|---|
-| Setting up and building from an empty folder, sections 3 and 4 (compiler, SDK, patch, build, update file) | Works on Linux and gives exactly the published v11 file |
+| Setting up and building from an empty folder, sections 3 and 4 (compiler, SDK, patch, build, update file) | Works on Linux and gives exactly the published file. Done for v11, and again for v14 with the same compiler and SDK. |
+| Updating v11 to v12 to v13 to v14 over the air | Works, stayed on the network |
+| RGB+CCT and 2×CCT modes with separate lights (v14), five dimmers (v12) | Work |
+| Zigbee2MQTT noticing a mode change by itself (v14) | Works, seen once, from 2×CCT to RGB+CCT |
+| **v11 straight to v14, v14 straight over the original firmware, and going back from v14** | **Not tested**. The code for the last two hasn't changed since v11. |
+| **Returning to the previous mode when a new one keeps restarting** | **Not tested** |
 | Installing and restoring over the wires | Works |
 | Update from custom to custom firmware over the air | Works |
 | Rollback after a deliberately broken update | Works |

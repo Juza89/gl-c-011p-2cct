@@ -25,6 +25,7 @@ Files written for this project, with parts based on the SDK's sampleLight exampl
 
 docs/sdk-ota-size.patch and docs/sdk-div-mod.patch are changes to SDK files.
 
-The compiled file release/gl_c_011p_v11.ota also contains code from the SDK's
-precompiled libraries (libzb_router, libdrivers_8258) and from libsoft-fp, which
-the SDK ships and which is built from GCC's floating-point runtime sources.
+The compiled files release/gl_c_011p_v11.ota and release/gl_c_011p_v14.ota also
+contain code from the SDK's precompiled libraries (libzb_router, libdrivers_8258)
+and from libsoft-fp, which the SDK ships and which is built from GCC's
+floating-point runtime sources.

@@ -31,6 +31,9 @@
  * */
 int main(void)
 {
+    extern void stack_paint(void);
+    stack_paint();      /* GL-C-011P: for the stack-use readout (Basic attribute 0xF002) */
+
     startup_state_e state = drv_platform_init();
 
     u8 isRetention = (state == SYSTEM_DEEP_RETENTION) ? 1 : 0;

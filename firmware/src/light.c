@@ -80,7 +80,9 @@ void hw_pwmInit(void)
  */
 /* Brightness curve: level 0..254 -> 16-bit output, out = (level/254)^gamma. Gamma only shapes the
  * brightness, not the colour mix. Fixed-point maths (no float/libm on this toolchain). */
-static u16 g_gammaTab[ZCL_LEVEL_ATTR_MAX_LEVEL + 1];
+/* Kept at every second level (128 entries, interpolated in lvlQ8) to save RAM for five lights. */
+#define GAMMA_TAB_NUM   (ZCL_LEVEL_ATTR_MAX_LEVEL / 2 + 1)     /* levels 0, 2, .. 254 */
+static u16 g_gammaTab[GAMMA_TAB_NUM];
 
 /* log2(x / 65536) in Q16, for 0 < x <= 65536 (result <= 0) */
 static s32 log2_q16(u32 x)
@@ -123,7 +125,7 @@ void light_gammaUpdate(void)
         g = GAMMA10_DEFAULT;
     }
     g_gammaTab[0] = 0;
-    for (u32 i = 1; i <= ZCL_LEVEL_ATTR_MAX_LEVEL; i++) {
+    for (u32 i = 2; i <= ZCL_LEVEL_ATTR_MAX_LEVEL; i += 2) {
         u32 lin = (i * 0xFFFF) / ZCL_LEVEL_ATTR_MAX_LEVEL;
         u32 v;
         if (g == 10 || i == ZCL_LEVEL_ATTR_MAX_LEVEL) {
@@ -134,19 +136,19 @@ void light_gammaUpdate(void)
             if (v > 0xFFFF) v = 0xFFFF;
             if (v < 24) v = 24;             /* keep the lowest levels visible (>= 1 PWM tick at 8 kHz) */
         }
-        g_gammaTab[i] = (u16)v;
+        g_gammaTab[i / 2] = (u16)v;
     }
 }
 
 /* Gamma-corrected output for a level with 8 fractional bits (0 .. 254 << 8), interpolated. */
 static u16 lvlQ8(u32 l8)
 {
-    u32 i = l8 >> 8;
-    if (i >= ZCL_LEVEL_ATTR_MAX_LEVEL) {
-        return g_gammaTab[ZCL_LEVEL_ATTR_MAX_LEVEL];
+    u32 i = l8 >> 9;                    /* table step = 2 levels = 512 in Q8 */
+    if (i >= GAMMA_TAB_NUM - 1) {
+        return g_gammaTab[GAMMA_TAB_NUM - 1];
     }
     u32 a = g_gammaTab[i], b = g_gammaTab[i + 1];
-    return (u16)(a + (((b - a) * (l8 & 0xFF)) >> 8));
+    return (u16)(a + (((b - a) * (l8 & 0x1FF)) >> 9));
 }
 
 /* Smootherstep easing 6x^5 - 15x^4 + 10x^3 (as ESPHome's light transitions), Q12 in and out. */
@@ -164,8 +166,7 @@ u32 ease_q12(u32 q)
 /* Current brightness, pre-gamma, x256: follows a running level transition at full resolution. */
 static u32 levelQ8(const light_ep_t *L)
 {
-    const anim_t *an = &L->an[AN_LEVEL];
-    s32 v = an->remain ? an->cur : ((s32)L->a.curLevel << 8);
+    s32 v = (L->anNum && L->an[AN_LEVEL].remain) ? L->an[AN_LEVEL].cur : ((s32)L->a.curLevel << 8);
     if (v < 0) v = 0;
     if (v > (ZCL_LEVEL_ATTR_MAX_LEVEL << 8)) v = ZCL_LEVEL_ATTR_MAX_LEVEL << 8;
     return (u32)v;
@@ -293,9 +294,9 @@ void light_render(light_ep_t *L)
         }
         return;
 
-    case MODE_DIMMER:
-        for (u8 i = 0; i < CH_NUM; i++) {
-            hw_chWrite(i, lvl);
+    case MODE_DIMMER:           /* five lights: endpoint 11..15 = R, G, B, C, W */
+        if (idx < CH_NUM) {
+            hw_chWrite(idx, lvl);
         }
         return;
 
@@ -315,13 +316,20 @@ void light_render(light_ep_t *L)
         }
         break;
 
-    case MODE_RGBCCT:
-    default:
-        if (a->colorMode == ZCL_COLOR_MODE_COLOR_TEMPERATURE_MIREDS) {
-            ctMix(a, lvl, &cool, &warm);
-        } else {
+    case MODE_RGBCCT:           /* two lights, both can be on: ep 11 = colour on R,G,B, ep 12 = white on C,W */
+        if (idx == 0) {
             colorRgb(a, lvl, rgb);
+            hw_chWrite(CH_R, rgb[0]);
+            hw_chWrite(CH_G, rgb[1]);
+            hw_chWrite(CH_B, rgb[2]);
+        } else {
+            ctMix(a, lvl, &cool, &warm);
+            hw_chWrite(CH_C, cool);
+            hw_chWrite(CH_W, warm);
         }
+        return;
+
+    default:
         break;
     }
 

@@ -61,16 +61,22 @@ static void an_set(light_ep_t *L, u8 k, s32 v)
     }
 }
 
+/* A transition is running on slot k (FALSE if the endpoint has no such slot). */
+static bool an_busy(light_ep_t *L, u8 k)
+{
+    return (k < L->anNum) && L->an[k].remain;
+}
+
 static void an_updateRemaining(light_ep_t *L)
 {
     u16 c = 0;
-    for (u8 k = AN_HUE; k < AN_NUM; k++) {
+    for (u8 k = AN_LEVEL + 1; k < L->anNum; k++) {       /* every colour slot */
         u16 r = L->an[k].remain;
         if (r != 0xFFFF && r > c) {
             c = r;
         }
     }
-    u16 lr = L->an[AN_LEVEL].remain;
+    u16 lr = L->anNum ? L->an[AN_LEVEL].remain : 0;
     L->a.remainingTime = (lr == 0xFFFF) ? 0 : (u16)((lr + ANIM_TICKS_PER_DS - 1) / ANIM_TICKS_PER_DS);
     L->a.colorRemainingTime = (u16)((c + ANIM_TICKS_PER_DS - 1) / ANIM_TICKS_PER_DS);
 }
@@ -86,7 +92,7 @@ static s32 an_timerCb(void *arg)
     light_ep_t *L = (light_ep_t *)arg;
     bool active = FALSE;
 
-    for (u8 k = 0; k < AN_NUM; k++) {
+    for (u8 k = 0; k < L->anNum; k++) {
         anim_t *an = &L->an[k];
         if (!an->remain) {
             continue;
@@ -121,7 +127,7 @@ static s32 an_timerCb(void *arg)
         }
     }
 
-    if (L->levelWithOnOff && !L->an[AN_LEVEL].remain) {
+    if (L->levelWithOnOff && !an_busy(L, AN_LEVEL)) {
         L->levelWithOnOff = FALSE;
         if (L->a.curLevel <= L->a.minLevel) {
             light_onOffSet(L, ZCL_CMD_ONOFF_OFF);
@@ -147,12 +153,19 @@ static void an_kick(light_ep_t *L)
 
 static void an_stop(light_ep_t *L, u8 k)
 {
+    if (k >= L->anNum) {
+        return;
+    }
     L->an[k].remain = 0;
 }
 
 /* Move value k to 'target' in 'time' tenths of a second. */
 static void an_moveTo(light_ep_t *L, u8 k, s32 target, u16 time)
 {
+    if (k >= L->anNum) {        /* no slot (endpoint without this colour feature): set directly */
+        an_set(L, k, target);
+        return;
+    }
     anim_t *an = &L->an[k];
     s32 cur = an_get(L, k);
     s32 cur8 = an->remain ? an->cur : (cur << 8);   /* a new command continues from where a fade is now */
@@ -180,6 +193,9 @@ static void an_moveTo(light_ep_t *L, u8 k, s32 target, u16 time)
 /* Continuous move at 'rate' units per second (signed) until the limit. */
 static void an_move(light_ep_t *L, u8 k, s32 rate)
 {
+    if (k >= L->anNum) {
+        return;
+    }
     anim_t *an = &L->an[k];
     s32 lo, hi;
 
@@ -209,7 +225,7 @@ static void an_moveToClamped(light_ep_t *L, u8 k, s32 target, u16 time)
 
 void light_animStopAll(light_ep_t *L)
 {
-    for (u8 k = 0; k < AN_NUM; k++) {
+    for (u8 k = 0; k < L->anNum; k++) {
         an_stop(L, k);
     }
     an_updateRemaining(L);
@@ -221,6 +237,7 @@ void light_animStopAll(light_ep_t *L)
 void light_onOffSet(light_ep_t *L, u8 cmd)
 {
     ep_attrs_t *a = &L->a;
+    bool wasOn = a->onOff;
     bool on;
 
     if (cmd == ZCL_CMD_ONOFF_ON) {
@@ -250,11 +267,13 @@ void light_onOffSet(light_ep_t *L, u8 cmd)
         }
     }
     a->sceneValid = FALSE;
-    if (a->onOffTransition && !L->fadeTimer) {
-        /* start the fade from the current output: snap first so the fade begins where it is */
-        L->fade = on ? 0 : FADE_ONE;
-    }
-    if (a->onOffTransition) {
+    /* Fade only on a real change: Home Assistant repeats On with every colour command, and restarting
+     * the fade on a light that is already on made it blink (v14). */
+    if (a->onOffTransition && on != wasOn) {
+        if (!L->fadeTimer) {
+            /* start the fade from the current output: snap first so the fade begins where it is */
+            L->fade = on ? 0 : FADE_ONE;
+        }
         light_fadeTo(L, on, a->onOffTransition);    /* a running fade reverses from where it is */
     }
     light_changed(L);
@@ -364,7 +383,7 @@ status_t app_levelCb(zclIncomingAddrInfo_t *pAddrInfo, u8 cmdId, void *cmdPayloa
         L->levelWithOnOff = withOnOff;
         an_moveToClamped(L, AN_LEVEL, target,
                          cmd->transitionTime);
-        if (withOnOff && !L->an[AN_LEVEL].remain) {
+        if (withOnOff && !an_busy(L, AN_LEVEL)) {
             L->levelWithOnOff = FALSE;
             if (target <= L->a.minLevel) {
                 light_onOffSet(L, ZCL_CMD_ONOFF_OFF);
@@ -395,7 +414,7 @@ status_t app_levelCb(zclIncomingAddrInfo_t *pAddrInfo, u8 cmdId, void *cmdPayloa
         L->levelWithOnOff = withOnOff && !up;
         an_moveToClamped(L, AN_LEVEL, target,
                          cmd->transitionTime);
-        if (L->levelWithOnOff && !L->an[AN_LEVEL].remain) {
+        if (L->levelWithOnOff && !an_busy(L, AN_LEVEL)) {
             L->levelWithOnOff = FALSE;
             if (L->a.curLevel <= L->a.minLevel) {
                 light_onOffSet(L, ZCL_CMD_ONOFF_OFF);
@@ -700,7 +719,9 @@ status_t app_colorCb(zclIncomingAddrInfo_t *pAddrInfo, u8 cmdId, void *cmdPayloa
             u16 lo, hi;
             ct_limits(&lo, &hi, c->colorTempMinMireds, c->colorTempMaxMireds, L);
             an_move(L, AN_CT, (c->moveMode == COLOR_CTRL_MOVE_DOWN) ? -(s32)c->rate : (s32)c->rate);
-            L->an[AN_CT].target = (c->moveMode == COLOR_CTRL_MOVE_DOWN) ? lo : hi;
+            if (AN_CT < L->anNum) {
+                L->an[AN_CT].target = (c->moveMode == COLOR_CTRL_MOVE_DOWN) ? lo : hi;
+            }
         }
         break;
     }
@@ -718,7 +739,7 @@ status_t app_colorCb(zclIncomingAddrInfo_t *pAddrInfo, u8 cmdId, void *cmdPayloa
     }
 
     case ZCL_CMD_LIGHT_COLOR_CONTROL_STOP_MOVE_STEP:
-        for (u8 k = AN_HUE; k < AN_NUM; k++) {
+        for (u8 k = AN_LEVEL + 1; k < L->anNum; k++) {
             if (k == AN_HUE && L->a.loopActive) {
                 continue;
             }

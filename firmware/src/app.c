@@ -73,6 +73,29 @@ static struct {
 static ev_timer_event_t *g_steerTimerEvt = NULL;
 static ev_timer_event_t *g_rejoinBackoffTimerEvt = NULL;
 static ev_timer_event_t *g_attrsStoreTimerEvt = NULL;
+static ev_timer_event_t *g_announceTimerEvt = NULL;
+static u8 g_announceLeft;
+
+/* Send the model ID report a few times after joining: the first one usually lands while
+ * Zigbee2MQTT is still interviewing, the later ones cover a lost frame. */
+static s32 app_announceCb(void *arg)
+{
+    basic_announce();
+    if (--g_announceLeft == 0) {
+        g_announceTimerEvt = NULL;
+        return -1;
+    }
+    return (g_announceLeft == 1) ? 20 * 1000 : 4 * 1000;
+}
+
+static void app_announceStart(void)
+{
+    if (g_announceTimerEvt) {
+        TL_ZB_TIMER_CANCEL(&g_announceTimerEvt);
+    }
+    g_announceLeft = 3;
+    g_announceTimerEvt = TL_ZB_TIMER_SCHEDULE(app_announceCb, NULL, 300);
+}
 
 /* ------------------------------------------------------------------------------------------------
  * Commissioning
@@ -117,6 +140,7 @@ static void app_bdbInitCb(u8 status, u8 joinedNetwork)
     }
     if (joinedNetwork) {
         ota_queryStart(OTA_PERIODIC_QUERY_INTERVAL);
+        app_announceStart();
     } else {
         app_steerLater(1, 0x0fff);
     }
@@ -137,6 +161,7 @@ static void app_bdbCommissioningCb(u8 status, void *arg)
             TL_ZB_TIMER_CANCEL(&g_rejoinBackoffTimerEvt);
         }
         ota_queryStart(OTA_PERIODIC_QUERY_INTERVAL);
+        app_announceStart();
         break;
     case BDB_COMMISSION_STA_NO_NETWORK:
     case BDB_COMMISSION_STA_TCLK_EX_FAILURE:
@@ -222,8 +247,48 @@ static s32 app_attrsStoreTimerCb(void *arg)
     return -1;
 }
 
+/* ------------------------------------------------------------------------------------------------
+ * Stack use: the free RAM between the variables and the stack is filled with a pattern at boot;
+ * the part never overwritten since then is readable as Basic attribute 0xF002.
+ */
+#define STACK_PATTERN       0x5AA5C33Cu
+#define STACK_SKIP          0x100       /* past .sdk_version, which follows the variables */
+
+extern u8 _end_custom_bss_[];
+u16 g_stackFree = 0;
+
+static u32 stack_bottom(void)
+{
+    return (((u32)_end_custom_bss_) + STACK_SKIP + 3) & ~3u;
+}
+
+/* Called first thing in main(): paints below its own frame only. */
+void stack_paint(void)
+{
+    volatile u32 mark = 0;
+    u32 top = ((u32)&mark - 64) & ~3u;
+    for (u32 p = stack_bottom(); p < top; p += 4) {
+        *(volatile u32 *)p = STACK_PATTERN;
+    }
+}
+
+void stack_measure(void)
+{
+    u32 p = stack_bottom();
+    u32 end = 0x848000;
+    while (p < end && *(volatile u32 *)p == STACK_PATTERN) {
+        p += 4;
+    }
+    g_stackFree = (u16)(p - stack_bottom());
+}
+
 static void app_task(void)
 {
+    static u32 measureTick = 0;
+    if (clock_time_exceed(measureTick, 1000 * 1000)) {
+        measureTick = clock_time();
+        stack_measure();
+    }
     ui_task();
     if (BDB_STATE_GET() == BDB_STATE_IDLE) {
         report_handler();
@@ -299,4 +364,5 @@ void user_init(bool isRetention)
     bdb_init(&g_epDesc[0], &g_bdbCommissionSetting, &g_appBdbCb, 1);
 
     ui_powerCycleInit();
+    cfg_modeTrialArm();
 }

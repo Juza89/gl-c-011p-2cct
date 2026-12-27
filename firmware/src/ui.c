@@ -133,8 +133,10 @@ static s32 mode_applyCb(void *arg)
 {
     g_modeTimer = NULL;
     if (g_pendingMode != g_cfg.mode) {
+        u8 prev = g_cfg.mode;
         g_cfg.mode = g_pendingMode;
         cfg_save();
+        cfg_modeTrialStart(prev);   /* falls back to 'prev' if the new mode keeps resetting the chip */
         /* Like the stock firmware: leave the network so the coordinator sees a new device type
          * when it joins again (the leave confirm restarts the controller, which then searches for a
          * network to join; permit join must be on). Endpoints are built at start-up. */
@@ -213,6 +215,7 @@ static void factoryReset_do(void)
     g_cfg.mode = MODE_RGBCCT;
     g_cfg.freqIdx = PWM_FREQ_DEFAULT_IDX;
     cfg_save();
+    cfg_modeTrialEnd();
     zb_factoryReset();
     TL_ZB_TIMER_SCHEDULE(app_softResetCb, NULL, 500);
 }

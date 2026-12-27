@@ -54,13 +54,13 @@
  *  @brief  ZCL: MAX number of cluster list, in cluster number add  + out cluster number
  *
  */
-#define	ZCL_CLUSTER_NUM_MAX             16
+#define	ZCL_CLUSTER_NUM_MAX             28      /* GL-C-011P: dimmer mode = 5 endpoints, 27 clusters */
 
 /**
  *  @brief  ZCL: maximum number for zcl reporting table
  *
  */
-#define ZCL_REPORTING_TABLE_NUM         8
+#define ZCL_REPORTING_TABLE_NUM         12      /* GL-C-011P: on/off + level on 5 endpoints */
 
 /**
  *  @brief  ZCL: maximum number for zcl scene table
@@ -82,7 +82,7 @@
 /**
  *  @brief  APS: MAX number of binding table size
  */
-#define APS_BINDING_TABLE_NUM           8
+#define APS_BINDING_TABLE_NUM           12      /* GL-C-011P: on/off + level on 5 endpoints */
 
 
 /**********************************************************************

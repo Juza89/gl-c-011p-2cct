@@ -4,11 +4,11 @@
  * @brief   GL-C-011P custom firmware: shared definitions.
  *
  * Device modes (OPT button cycles through them, like the stock firmware, plus 2xCCT):
- *   RGBCCT  - one light (ep 11): colour on R,G,B and tunable white on C,W   (LED white)
+ *   RGB+CCT - two lights: ep 11 = colour on R,G,B, ep 12 = tunable white on C,W (LED white)
  *   RGBW    - one light (ep 11): colour on R,G,B, white on W                 (LED yellow)
  *   RGB     - one light (ep 11): colour on R,G,B                             (LED blue)
  *   CCT     - one light (ep 11): tunable white on C,W                        (LED green)
- *   DIMMER  - one light (ep 11): all five channels at the same level         (LED red)
+ *   DIMMER  - five lights: ep 11..15 = R, G, B, C, W, each dimmed on its own  (LED red)
  *   2xCCT   - two lights: ep 11 = R(warm)+G(cool), ep 12 = C(cool)+W(warm)   (LED pink)
  *******************************************************************************************************/
 #pragma once
@@ -20,7 +20,7 @@
 #include "ota.h"
 
 #define EP_FIRST                0x0B    /* stock firmware uses endpoint 11 */
-#define MAX_EPS                 2
+#define MAX_EPS                 5
 
 typedef enum {
     MODE_RGBCCT = 0,
@@ -42,7 +42,7 @@ typedef struct {
     u8 mode;            /* dev_mode_t */
     u8 freqIdx;         /* index into pwm frequency table (also Basic attribute 0xF000) */
     u8 gamma10;         /* brightness gamma x10, 10 = linear .. 30 (also Basic attribute 0xF001) */
-    u8 transition[2];   /* default on/off fade per endpoint, 1/10 s (Level attribute 0x0010) */
+    u8 transition[MAX_EPS]; /* default on/off fade per endpoint, 1/10 s (Level attribute 0x0010) */
     u8 ledMap;          /* indicator LED wiring: 2-bit index into {PB1, PA0, PA1} for R, G, B */
 } dev_cfg_t;
 
@@ -61,10 +61,19 @@ extern u8 g_detectedLedMap;
 /* Manufacturer-specific attributes on the Basic cluster (endpoint 11) */
 #define ATTRID_GL_PWM_FREQ      0xF000  /* enum8: 0..5 = 600, 800, 1000, 2000, 4000, 8000 Hz */
 #define ATTRID_GL_GAMMA         0xF001  /* uint8: gamma x10 */
+#define ATTRID_GL_STACK_FREE    0xF002  /* uint16, read only: stack never used since boot, bytes */
+
+extern u16 g_stackFree;
+void stack_paint(void);
+void basic_announce(void);
+void stack_measure(void);
 
 extern dev_cfg_t g_cfg;
 void cfg_load(void);
 void cfg_save(void);
+void cfg_modeTrialArm(void);
+void cfg_modeTrialStart(u8 prevMode);
+void cfg_modeTrialEnd(void);
 
 /* ZCL attributes of one light endpoint. */
 typedef struct {
@@ -130,11 +139,15 @@ typedef struct {
 #define ANIM_TICKS_PER_DS   (100 / ANIM_TICK_MS)
 u32 ease_q12(u32 q);
 
-enum { AN_LEVEL, AN_HUE, AN_SAT, AN_X, AN_Y, AN_CT, AN_NUM };
+/* Level first, colour temperature second: a colour-temperature-only endpoint gets 2 slots, a
+ * dimmer endpoint 1 (see ep_cfgInit). Slots come from one small pool to save RAM. */
+enum { AN_LEVEL, AN_CT, AN_HUE, AN_SAT, AN_X, AN_Y, AN_NUM };
+#define ANIM_POOL_NUM       8       /* the most any mode needs: RGB+CCT = 6 + 2 */
 
 typedef struct {
     ep_attrs_t a;
-    anim_t an[AN_NUM];
+    anim_t *an;         /* anNum slots from the pool: never index at or past anNum */
+    u8  anNum;
     ev_timer_event_t *animTimer;
     ev_timer_event_t *timedOffTimer;
     ev_timer_event_t *identifyTimer;
