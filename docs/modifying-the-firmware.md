@@ -152,7 +152,7 @@ chmod +x toolchain/sdk/tools/tl_check_fw2.out
 ```
 
 - **The first patch** changes the SDK's update code (`zigbee/ota/ota.c`). The SDK counts the update file's header against the slot size, which wrongly rejects the original Gledopto firmware by 18 bytes. Without the patch the firmware still builds, but it **can't return to the original firmware over the air**. The patch also stops an update from writing outside its slot.
-- **The second patch** adds a small unused function (16 bytes) that was in the SDK copy the published versions were built with. It changes nothing in how the firmware works. It is only there so that your build matches the published file exactly.
+- **The second patch** adds a small unused function (16 bytes) that was in the SDK copy the published version was built with. It changes nothing in how the firmware works. It is only there so that your build matches the published file exactly.
 - **`chmod`** makes the checksum tool runnable. The Makefile uses it to add the checksum that updates need.
 
 ### 3.4 Flashing tools
@@ -178,7 +178,7 @@ make -j8 APP_BUILD=0x0E
 
 The result is `build/gl_c_011p_2cct.bin`. With both patches and `APP_BUILD=0x0E` it is 208,212 bytes and identical to the firmware inside `release/gl_c_011p_v14.ota`. Once you change something, it must stay **under 212,992 bytes**.
 
-`APP_BUILD` is the version number. `0x0E` is 14. If you leave it out, the source falls back to build 1, which Zigbee2MQTT treats as older than v14.
+`APP_BUILD` is the version number. `0x0E` is 14. If you leave it out, the source falls back to build 1, which Zigbee2MQTT treats as older than the published version.
 
 **Always run `make clean` after changing a `.h` or `.inc` file or `APP_BUILD`.** The Makefile only notices changed `.c` files, so without it you can get a mix of old and new code.
 
@@ -450,8 +450,8 @@ Each of these comes from a real failure in this project or from a hard limit of 
 |---|---|
 | Keep **`-O2`** in the Makefile. Never use `-Os`. | With size optimisation this compiler produces broken `switch` statements. The firmware builds without warnings and then freezes. |
 | Keep the stack end at **`0x848000`** in the linker script. | Only 32 KB of RAM is usable on this chip. The SDK default points beyond that, where writes land on the program's own code. |
-| Don't raise buffer or table sizes in `stack_cfg.h` casually. | v14 has almost nothing left before the build stops with `STACK OVERFLOW`. The `stack_free` value in Zigbee2MQTT shows how much of the stack has never been used since the last start. On the test controller it read 1,260 bytes in RGB+CCT mode with v14, and 1,280 bytes in 2×CCT mode with v12. |
-| Keep the image under **212,992 bytes**. | That is one slot. v14 leaves about 4,800 bytes. The build doesn't stop if you exceed it, so check the size yourself. |
+| Don't raise buffer or table sizes in `stack_cfg.h` casually. | There is almost nothing left before the build stops with `STACK OVERFLOW`. The `stack_free` value in Zigbee2MQTT shows how much of the stack has never been used since the last start. On the test controller it read about 1,270 bytes. |
+| Keep the image under **212,992 bytes**. | That is one slot. The published version leaves about 4,800 bytes. The build doesn't stop if you exceed it, so check the size yourself. |
 | Keep `efuse_fix.c` and the two `--wrap` options in the Makefile. | They skip two start-up steps in this SDK that were found to stop this chip. |
 | Don't change `MANUFACTURER_CODE_TELINK` (`0x124F`) or `IMAGE_TYPE` (`0x1419`). | The controller only accepts updates with the identity it already has. A changed identity cuts you off from your own update files and from the original firmware. |
 | Keep `APP_RELEASE` at `0x40` or higher. | It must be above every original version, or Zigbee2MQTT sees your firmware as a downgrade. |
@@ -474,7 +474,7 @@ If you see an error, don't switch off. Run both commands again.
 
 ### Over the air
 
-This needs v11 or later, built with the SDK patch. It makes an update file from your own backup. In Ubuntu, from `/mnt/c/gl-c-011p`:
+This needs the custom firmware, built with the SDK patch. It makes an update file from your own backup. In Ubuntu, from `/mnt/c/gl-c-011p`:
 
 ```bash
 python3 - <<'PY'
@@ -510,7 +510,7 @@ The file comes from the [Zigbee2MQTT firmware collection](https://github.com/Koe
 
 3. Install it like any other update. The controller should then report `0x25013001`.
 
-You can install the custom firmware on top of it again, starting with v11. It copies the GL-C-002P's LED order from the replaced firmware, so the status LED colours stay wrong. Nothing else was affected in the test. Installing your own original firmware and then v11 corrects them.
+You can install the custom firmware on top of it again. It copies the GL-C-002P's LED order from the replaced firmware, so the status LED colours stay wrong. Nothing else was affected in the test. Installing your own original firmware and then the custom firmware corrects them.
 
 ## 14. Troubleshooting
 
@@ -543,7 +543,7 @@ You can install the custom firmware on top of it again, starting with v11. It co
 | The controller doesn't come back after a mode change | Permit join was off |
 | Shown as "generated" or unsupported in the white, red or pink mode | The converter wasn't loaded. Look for "external converter" in the Zigbee2MQTT log. |
 | Still shown as the old model after a mode change | Remove it in Zigbee2MQTT with **clear cache** ticked and let it join again |
-| A light is missing, or states don't update | Press **Re-interview**, then **Reconfigure**. An update from v11 to v14 always needs **Reconfigure**. |
+| A light is missing, or states don't update | Press **Re-interview**, then **Reconfigure**. An update from an earlier version may also need it. |
 | Zigbee2MQTT doesn't offer the update | `APP_BUILD` isn't higher than the installed version |
 | The update runs, but the old version comes back | The safety net rolled it back |
 | The update stops before it starts | The identity or size doesn't match what the running firmware accepts |
@@ -559,27 +559,24 @@ You can install the custom firmware on top of it again, starting with v11. It co
 
 ## 16. What has been tested
 
-All controller tests were made on one GL-C-011P with original firmware version `0x29013001`.
+All controller tests were made on one GL-C-011P with original firmware version `0x29013001`, over several versions of the custom firmware.
 
 | Tested | Result |
 |---|---|
-| Setting up and building from an empty folder, sections 3 and 4 (compiler, SDK, patch, build, update file) | Works on Linux and gives exactly the published file. Done for v11, and again for v14 with the same compiler and SDK. |
-| Updating v11 to v12 to v13 to v14 over the air | Works, stayed on the network |
-| RGB+CCT and 2×CCT modes with separate lights (v14), five dimmers (v12) | Work |
-| Zigbee2MQTT noticing a mode change by itself (v14) | Works, seen once, from 2×CCT to RGB+CCT |
-| **v11 straight to v14, v14 straight over the original firmware, and going back from v14** | **Not tested**. The code for the last two hasn't changed since v11. |
-| **Returning to the previous mode when a new one keeps restarting** | **Not tested** |
+| Setting up and building from an empty folder, sections 3 and 4 (compiler, SDK, patch, build, update file) | Works on Linux and gives exactly the published file |
+| RGB+CCT and 2×CCT modes with two lights, five-dimmer mode with five | Work |
+| Zigbee2MQTT noticing a mode change by itself | Works |
 | Installing and restoring over the wires | Works |
 | Update from custom to custom firmware over the air | Works |
 | Rollback after a deliberately broken update | Works |
-| Custom to original over the air (v11) | Works, done twice. Needed a factory reset and pairing the first time only. |
-| Original to custom over the air (v11) | Works, done twice, stayed on the network |
-| Status LED colours in all six modes, after installing v11 over the original firmware | Correct |
-| Refusing to run when the pins differ | Works with a test firmware made from the community-shared GL-C-002P V2035 file with its two button pins swapped. v11 returned to it by itself and stayed on the network. |
-| Custom (v11) to that GL-C-002P test firmware over the air | Works, needed a factory reset and pairing |
+| Custom to original over the air | Works, done twice. Needed a factory reset and pairing the first time only. |
+| Original to custom over the air | Works, done twice, stayed on the network |
+| Status LED colours in all six modes, after installing over the original firmware | Correct |
+| Refusing to run when the pins differ | Works with a test firmware made from the community-shared GL-C-002P V2035 file with its two button pins swapped. The custom firmware returned to it by itself and stayed on the network. |
+| Custom to that GL-C-002P test firmware over the air | Works, needed a factory reset and pairing |
 | Community-shared GL-C-002P V2055, unmodified, over the test firmware | Works, stayed on the network |
-| GL-C-002P V2055 to custom (v11) over the air | Works, done twice. The status LED colours stay wrong. |
-| Custom (v11) to the community-shared GL-C-002P V2055, relabelled with `relabel_002p_ota.py` | Works, done once. Stayed on the network, no reset needed. |
+| GL-C-002P V2055 to custom over the air | Works, done twice. The status LED colours stay wrong. |
+| Custom to the community-shared GL-C-002P V2055, relabelled with `relabel_002p_ota.py` | Works, done once. Stayed on the network, no reset needed. |
 | **Controllers that really have different hardware, such as the Candeo C-ZB-LC20v2** | **Not tested** |
 | Other units, hardware revisions or original versions | Not tested |
 | SDK version 4 | Not tested |

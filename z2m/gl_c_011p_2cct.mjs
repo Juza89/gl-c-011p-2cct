@@ -1,5 +1,5 @@
-// Zigbee2MQTT external converter for the GL-C-011P custom firmware (v12 and later), multi-light modes.
-// Copy to <z2m data>/external_converters/ and restart Zigbee2MQTT. Replaces the v11 file of the same name.
+// Zigbee2MQTT external converter for the GL-C-011P custom firmware, multi-light modes.
+// Copy to <z2m data>/external_converters/ and restart Zigbee2MQTT.
 //
 // Modes with their own model ID (the OPT button cycles the modes, the status LED shows which):
 //   GL-C-011P-RGB+CCT  (white LED) ep 11 = colour light on R,G,B; ep 12 = tunable white on C,W. Both can be on.
@@ -50,7 +50,7 @@ const controllerSettings = () => [
         name: 'stack_free',
         cluster: 'genBasic',
         attribute: {ID: 0xf002, type: 0x21},
-        description: 'Firmware health: RAM never used by the stack since start-up (v12 and later)',
+        description: 'Firmware health: RAM never used by the stack since start-up',
         unit: 'B',
         access: 'STATE_GET',
         entityCategory: 'diagnostic',

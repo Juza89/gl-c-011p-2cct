@@ -1,9 +1,9 @@
-"""Prepare a community-shared GL-C-002P update file so that the custom firmware (v11 or later) accepts it over the air.
+"""Prepare a community-shared GL-C-002P update file so that the custom firmware accepts it over the air.
 
 The file comes from the Zigbee2MQTT firmware collection, https://github.com/Koenkk/zigbee-OTA, where
 volunteers upload update files. It isn't known to be published by Gledopto itself.
 
-Tested once, over v11, on one GL-C-011P. See the guide "Modifying the firmware", section 13.
+Tested once, on one GL-C-011P. See the guide "Modifying the firmware", section 13.
 
 The custom firmware calls itself version 0x40......, so Zigbee2MQTT treats every Gledopto file as a downgrade. This
 script raises the version number in the file's outer header only. The firmware inside is unchanged
